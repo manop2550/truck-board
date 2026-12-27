@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ป้ายรถ">
+<meta name="theme-color" content="#0b0f14">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>ป้ายรถออกส่งสินค้า</title>
+<script src="config.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #0b0f14; color: #f2f4f7;
+    font-family: -apple-system, "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", sans-serif; }
+  .num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  header { position: sticky; top: 0; z-index: 2; background: #0b0f14;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px 10px; border-bottom: 3px solid #ffc531; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .shop { font-size: 13px; color: #9aa7b4; }
+  h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.15; }
+  .dep { font-size: 12px; letter-spacing: 5px; color: #ffc531; font-weight: 700; }
+  .clock { font-size: 40px; font-weight: 700; color: #ffc531; line-height: 1; text-align: right; }
+  .date { font-size: 13px; color: #c3cad3; text-align: right; margin-top: 4px; }
+  .sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 16px; background: #0e141b; }
+  .chip { border-radius: 8px; padding: 6px 8px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .chip b { font-size: 20px; }
+  .c-out { background: #3a2e08; color: #ffc531; } .c-stop { background: #3d2210; color: #ff9a52; }
+  .c-back { background: #0f3320; color: #4ee08f; } .c-done { background: #1c232c; color: #aab4bf; }
+  .note { padding: 6px 16px; font-size: 12px; color: #9aa7b4; display: flex; justify-content: space-between; }
+  ul { list-style: none; margin: 0; padding: 0 0 calc(env(safe-area-inset-bottom) + 24px); }
+  li { display: flex; border-bottom: 1px solid #1a2330; background: #111821; }
+  li:nth-child(even) { background: #0e141b; }
+  .bar { width: 6px; flex: none; }
+  .bar.blue { background: #4aa8ff; } .bar.yellow { background: #ffd23f; } .bar.red { background: #ff4d4d; }
+  button.row { all: unset; display: block; flex: 1; min-width: 0; padding: 10px 14px 10px 10px; cursor: pointer; }
+  button.row:focus-visible { outline: 2px solid #ffc531; outline-offset: -2px; }
+  .r1 { display: flex; align-items: center; gap: 10px; }
+  .t { font-size: 20px; font-weight: 700; color: #ffc531; flex: none; width: 58px; }
+  .car { font-size: 18px; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { flex: none; border-radius: 7px; padding: 3px 9px; font-size: 14px; font-weight: 600; border: 2px solid; white-space: nowrap; }
+  .k-out, .k-leaving { background: #3a2e08; color: #ffc531; border-color: #ffc531; }
+  .k-stopped { background: #3d2210; color: #ff9a52; border-color: #ff9a52; }
+  .k-returning { background: #0f3320; color: #4ee08f; border-color: #4ee08f; }
+  .k-arrived { background: #1c232c; color: #aab4bf; border-color: #3a4654; }
+  .k-nogps { background: #0b0f14; color: #8b96a3; border-color: #3a4654; }
+  .place { font-size: 14px; color: #7cc4ff; margin: 3px 0 0 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .more { display: none; margin: 6px 0 0 68px; font-size: 14px; color: #c3cad3; line-height: 1.5; }
+  li.open .more { display: block; }
+  li.open .place { white-space: normal; }
+  .empty { padding: 40px 16px; text-align: center; color: #9aa7b4; font-size: 16px; }
+  .cover { position: fixed; inset: 0; z-index: 5; background: #1c232c; display: none;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  .cover.show { display: flex; }
+  .cover h2 { margin: 0 0 10px; font-size: 26px; color: #f2f4f7; }
+  .cover p { margin: 4px 0; font-size: 16px; color: #c3cad3; }
+  .warn { color: #ff9a52; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <div class="shop">ส.เจริญการค้า 2002 · ศรีธาตุ</div>
+      <h1>รถออกส่งสินค้า</h1>
+      <div class="dep num">DEPARTURES</div>
+    </div>
+    <div>
+      <div class="clock num" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
+  </div>
+</header>
+<div class="sum">
+  <div class="chip c-out">ออกแล้ว <b class="num" id="nOut">0</b></div>
+  <div class="chip c-stop">จอด <b class="num" id="nStop">0</b></div>
+  <div class="chip c-back">กลับ <b class="num" id="nBack">0</b></div>
+  <div class="chip c-done">ถึงแล้ว <b class="num" id="nDone">0</b></div>
+</div>
+<div class="note"><span id="upd">กำลังโหลด…</span><span>แตะแถวเพื่อดูรายละเอียด</span></div>
+<ul id="list"></ul>
+
+<div class="cover" id="cover" role="alert">
+  <h2 id="coverTitle">เครื่องป้ายรถไม่ทำงาน</h2>
+  <p id="coverText"></p>
+</div>
+
+<script>
+(function () {
+  var API = (window.BOARD_CONFIG && window.BOARD_CONFIG.API_URL) || '';
+  var REFRESH_MS = 60000;
+  var DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+  var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  var timer = null, openRows = {};
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // viewer key: from ?k= (saved on this phone), else the saved one
+  function getKey() {
+    var k = '';
+    try { k = new URLSearchParams(location.search).get('k') || ''; } catch (e) {}
+    try {
+      if (k) localStorage.setItem('board_key', k);
+      else k = localStorage.getItem('board_key') || '';
+    } catch (e) {}
+    return k;
+  }
+  var KEY = getKey();
+
+  function tickClock() {
+    var d = new Date();
+    $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    $('date').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+  }
+
+  function hm(s) { var m = String(s || '').match(/ (\d{2}:\d{2})/); return m ? m[1] : '-'; }
+
+  function cover(title, text) {
+    $('coverTitle').textContent = title;
+    $('coverText').innerHTML = text;
+    $('cover').classList.add('show');
+  }
+  function uncover() { $('cover').classList.remove('show'); }
+
+  function render(r) {
+    var b = r.board || {}, s = b.summary || {}, rows = b.rows || [];
+    $('nOut').textContent = s.out || 0;
+    $('nStop').textContent = s.stopped || 0;
+    $('nBack').textContent = s.returning || 0;
+    $('nDone').textContent = s.arrived || 0;
+    $('upd').innerHTML = 'อัปเดต ' + esc(hm(b.updated)) + ' · GPS ' + esc(hm(b.gps));
+    if (!rows.length) { $('list').innerHTML = '<li class="empty">ยังไม่มีรถออกวันนี้</li>'; return; }
+    var html = '';
+    rows.forEach(function (x, i) {
+      var id = x.time + '|' + x.car + '|' + x.place;
+      html += '<li class="' + (openRows[id] ? 'open' : '') + '" data-id="' + esc(id) + '">' +
+        '<div class="bar ' + esc(x.bar) + '"></div>' +
+        '<button class="row" type="button" aria-expanded="' + (openRows[id] ? 'true' : 'false') + '">' +
+          '<div class="r1"><span class="t num">' + esc(x.time) + '</span>' +
+          '<span class="car">' + esc(x.car) + '</span>' +
+          '<span class="pill k-' + esc(x.kind) + '">' + esc(x.status) + '</span></div>' +
+          '<div class="place">' + esc(x.place) + '</div>' +
+          '<div class="more">คนขับ: ' + esc(x.driver || '-') + '<br>ลูกค้า: ' + esc(x.customer || '-') + '</div>' +
+        '</button></li>';
+    });
+    $('list').innerHTML = html;
+  }
+
+  $('list').addEventListener('click', function (ev) {
+    var li = ev.target.closest('li[data-id]');
+    if (!li) return;
+    var id = li.getAttribute('data-id');
+    openRows[id] = !openRows[id];
+    li.classList.toggle('open', !!openRows[id]);
+    li.querySelector('button').setAttribute('aria-expanded', openRows[id] ? 'true' : 'false');
+  });
+
+  function load() {
+    if (!API) { cover('ยังไม่ได้ตั้งค่า', 'ใส่ API_URL ใน config.js'); return; }
+    if (!KEY) { cover('ลิงก์นี้ใช้ไม่ได้', 'ขอลิงก์ใหม่จากผู้ดูแล'); return; }
+    fetch(API + '?k=' + encodeURIComponent(KEY) + '&t=' + Date.now())
+      .then(function (res) { return res.json(); })
+      .then(function (r) {
+        if (!r.ok) {
+          if (r.code === 'BAD_KEY') cover('ลิงก์นี้ใช้ไม่ได้', 'ขอลิงก์ใหม่จากผู้ดูแล');
+          else if (r.code === 'NO_FILE') cover('เครื่องป้ายรถไม่ทำงาน', 'ยังไม่มีข้อมูลจากเครื่องป้ายรถ');
+          else cover('อ่านข้อมูลไม่ได้', 'จะลองใหม่อัตโนมัติ');
+          return;
+        }
+        render(r);
+        if (r.stale) cover('เครื่องป้ายรถไม่ทำงาน', 'ข้อมูลล่าสุด ' + esc(hm(r.board && r.board.updated)));
+        else uncover();
+      })
+      .catch(function () {
+        $('upd').innerHTML = '<span class="warn">ต่ออินเทอร์เน็ตไม่ได้ จะลองใหม่</span>';
+      });
+  }
+
+  var timer2 = null;
+  function start() {
+    stop();
+    tickClock();
+    load();
+    timer = setInterval(tickClock, 1000);
+    timer2 = setInterval(load, REFRESH_MS);
+  }
+  function stop() {
+    if (timer) clearInterval(timer);
+    if (timer2) clearInterval(timer2);
+    timer = timer2 = null;
+  }
+
+  // phone hides the page (other app, screen off): stop; back on screen: refresh at once
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stop(); else start();
+  });
+  start();
+})();
+</script>
+</body>
+</html>
