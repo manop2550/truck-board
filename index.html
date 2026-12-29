@@ -30,7 +30,8 @@
   .c-out { background: #3a2e08; color: #ffc531; } .c-stop { background: #3d2210; color: #ff9a52; }
   .c-back { background: #0f3320; color: #4ee08f; } .c-done { background: #1c232c; color: #aab4bf; }
   .note { padding: 6px 16px; font-size: 12px; color: #9aa7b4; display: flex; justify-content: space-between; }
-  ul { list-style: none; margin: 0; padding: 0 0 calc(env(safe-area-inset-bottom) + 24px); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  #list { padding-bottom: calc(env(safe-area-inset-bottom) + 24px); }
   li { display: flex; border-bottom: 1px solid #1a2330; background: #111821; }
   li:nth-child(even) { background: #0e141b; }
   .bar { width: 6px; flex: none; }
@@ -50,6 +51,20 @@
   .more { display: none; margin: 6px 0 0 68px; font-size: 14px; color: #c3cad3; line-height: 1.5; }
   li.open .more { display: block; }
   li.open .place { white-space: normal; }
+  .sec { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; background: #0e141b; border-bottom: 1px solid #253040; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .sec.s-out { color: #ffc531; cursor: default; }
+  .sec.s-back { color: #aab4bf; border-top: 6px solid #253040; }
+  .sec:focus-visible { outline: 2px solid #ffc531; outline-offset: -2px; }
+  .sec .arrow { display: inline-block; width: 18px; transition: transform .15s; }
+  .sec.open .arrow { transform: rotate(90deg); }
+  li.back { background: #0f141b !important; }
+  li.back .t { color: #7d8796; font-size: 17px; }
+  li.back .car { color: #aab3bf; font-size: 16px; font-weight: 500; }
+  li.back .bk { flex: none; font-size: 14px; color: #aab3bf; white-space: nowrap; }
+  li.back .place { color: #7d8796; }
+  .more b { color: #f2f4f7; font-weight: 600; }
+  .chip { cursor: pointer; }
   .empty { padding: 40px 16px; text-align: center; color: #9aa7b4; font-size: 16px; }
   .cover { position: fixed; inset: 0; z-index: 5; background: #1c232c; display: none;
     flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
@@ -74,13 +89,13 @@
   </div>
 </header>
 <div class="sum">
-  <div class="chip c-out">ออกแล้ว <b class="num" id="nOut">0</b></div>
-  <div class="chip c-stop">จอด <b class="num" id="nStop">0</b></div>
-  <div class="chip c-back">กลับ <b class="num" id="nBack">0</b></div>
-  <div class="chip c-done">ถึงแล้ว <b class="num" id="nDone">0</b></div>
+  <div class="chip c-out" data-go="out">ออกแล้ว <b class="num" id="nOut">0</b></div>
+  <div class="chip c-stop" data-go="stopped">จอด <b class="num" id="nStop">0</b></div>
+  <div class="chip c-back" data-go="returning">กลับ <b class="num" id="nBack">0</b></div>
+  <div class="chip c-done" data-go="arrived" style="font-size:11px">กลับถึงแล้ว <b class="num" id="nDone">0</b></div>
 </div>
 <div class="note"><span id="upd">กำลังโหลด…</span><span>แตะแถวเพื่อดูรายละเอียด</span></div>
-<ul id="list"></ul>
+<div id="list"></div>
 
 <div class="cover" id="cover" role="alert">
   <h2 id="coverTitle">เครื่องป้ายรถไม่ทำงาน</h2>
@@ -130,6 +145,39 @@
   }
   function uncover() { $('cover').classList.remove('show'); }
 
+  var backOpen = false;
+  try { backOpen = localStorage.getItem('board_back_open') === '1'; } catch (e) {}
+
+  function rowId(x) { return x.id != null ? String(x.id) : x.time + '|' + x.car + '|' + x.place; }
+  function isBack(x) { return x.section ? x.section === 'back' : x.kind === 'arrived'; }
+
+  function moreHtml(x, back) {
+    var h = 'คนขับ: <b>' + esc(x.driver || '-') + '</b><br>ลูกค้า: <b>' + esc(x.customer || '-') + '</b>';
+    if (x.left) h += '<br>ออกจากฐาน: <b class="num">' + esc(x.left) + '</b>';
+    if (back) {
+      if (x.dest) h += '<br>ถึงเป้าหมาย: <b class="num">' + esc(x.dest) + '</b> · ลงของ <b class="num">' + esc(x.unload) + '</b> นาที';
+      if (x.stops > 1) h += '<br>จอด <b class="num">' + esc(x.stops) + '</b> จุด รวม <b class="num">' + esc(x.stopTotal) + '</b> นาที';
+      if (x.back) h += '<br>กลับถึง: <b class="num">' + esc(x.back) + '</b>';
+      if (!x.dest && !x.back) h += '<br>ไม่มีข้อมูล GPS ของเที่ยวนี้';
+    }
+    return h;
+  }
+
+  function rowHtml(x) {
+    var id = rowId(x), back = isBack(x), open = !!openRows[id];
+    var r1 = '<span class="t num">' + esc(x.time) + '</span><span class="car">' + esc(x.car) + '</span>';
+    if (back) r1 += '<span class="bk">' + (x.back ? 'กลับถึง <span class="num">' + esc(x.back) + '</span>' : 'กลับถึงแล้ว') + '</span>';
+    else r1 += '<span class="pill k-' + esc(x.kind) + '">' + esc(x.status) + '</span>';
+    var line2 = back ? (x.detail || x.place) : x.place;
+    return '<li class="' + (back ? 'back ' : '') + (open ? 'open' : '') + '" data-id="' + esc(id) + '" data-kind="' + esc(x.kind) + '">' +
+      '<div class="bar ' + (back ? '' : esc(x.bar)) + '"></div>' +
+      '<button class="row" type="button" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        '<div class="r1">' + r1 + '</div>' +
+        '<div class="place">' + esc(line2) + '</div>' +
+        '<div class="more">' + (back && x.detail ? esc(x.place) + '<br>' : '') + moreHtml(x, back) + '</div>' +
+      '</button></li>';
+  }
+
   function render(r) {
     var b = r.board || {}, s = b.summary || {}, rows = b.rows || [];
     $('nOut').textContent = s.out || 0;
@@ -137,30 +185,55 @@
     $('nBack').textContent = s.returning || 0;
     $('nDone').textContent = s.arrived || 0;
     $('upd').innerHTML = 'อัปเดต ' + esc(hm(b.updated)) + ' · GPS ' + esc(hm(b.gps));
-    if (!rows.length) { $('list').innerHTML = '<li class="empty">ยังไม่มีรถออกวันนี้</li>'; return; }
-    var html = '';
-    rows.forEach(function (x, i) {
-      var id = x.time + '|' + x.car + '|' + x.place;
-      html += '<li class="' + (openRows[id] ? 'open' : '') + '" data-id="' + esc(id) + '">' +
-        '<div class="bar ' + esc(x.bar) + '"></div>' +
-        '<button class="row" type="button" aria-expanded="' + (openRows[id] ? 'true' : 'false') + '">' +
-          '<div class="r1"><span class="t num">' + esc(x.time) + '</span>' +
-          '<span class="car">' + esc(x.car) + '</span>' +
-          '<span class="pill k-' + esc(x.kind) + '">' + esc(x.status) + '</span></div>' +
-          '<div class="place">' + esc(x.place) + '</div>' +
-          '<div class="more">คนขับ: ' + esc(x.driver || '-') + '<br>ลูกค้า: ' + esc(x.customer || '-') + '</div>' +
-        '</button></li>';
-    });
+    if (!rows.length) { $('list').innerHTML = '<div class="empty">ยังไม่มีรถออกวันนี้</div>'; return; }
+    var out = rows.filter(function (x) { return !isBack(x); });
+    var back = rows.filter(isBack);
+    // still out first (by departure); trucks back home in a part that folds
+    var html = '<div class="sec s-out"><span>ยังไม่กลับ</span><span class="num">' + out.length + '</span></div><ul>';
+    if (!out.length) html += '<li class="empty" style="display:block">ไม่มีรถที่ยังไม่กลับ</li>';
+    out.forEach(function (x) { html += rowHtml(x); });
+    html += '</ul>';
+    if (back.length) {
+      html += '<button type="button" class="sec s-back' + (backOpen ? ' open' : '') + '" id="backHead" aria-expanded="' + backOpen + '">' +
+        '<span><span class="arrow">▸</span>กลับถึงแล้ว</span><span class="num">' + back.length + '</span></button>';
+      html += '<ul id="backList"' + (backOpen ? '' : ' hidden') + '>';
+      // newest back home first on the phone
+      back.slice().reverse().forEach(function (x) { html += rowHtml(x); });
+      html += '</ul>';
+    }
     $('list').innerHTML = html;
   }
 
+  function setBackOpen(v) {
+    backOpen = v;
+    try { localStorage.setItem('board_back_open', v ? '1' : '0'); } catch (e) {}
+    var h = $('backHead'), l = $('backList');
+    if (h) { h.classList.toggle('open', v); h.setAttribute('aria-expanded', v); }
+    if (l) l.hidden = !v;
+  }
+
   $('list').addEventListener('click', function (ev) {
+    if (ev.target.closest('#backHead')) { setBackOpen(!backOpen); return; }
     var li = ev.target.closest('li[data-id]');
     if (!li) return;
     var id = li.getAttribute('data-id');
     openRows[id] = !openRows[id];
     li.classList.toggle('open', !!openRows[id]);
     li.querySelector('button').setAttribute('aria-expanded', openRows[id] ? 'true' : 'false');
+  });
+
+  // tap a count: go to the first truck of that kind
+  document.querySelector('.sum').addEventListener('click', function (ev) {
+    var c = ev.target.closest('[data-go]');
+    if (!c) return;
+    var k = c.getAttribute('data-go'), el;
+    if (k === 'arrived') { setBackOpen(true); el = $('backHead'); }
+    else if (k === 'out') el = document.querySelector('li[data-kind="out"], li[data-kind="leaving"]');
+    else el = document.querySelector('li[data-kind="' + k + '"]');
+    if (el) {
+      var y = el.getBoundingClientRect().top + window.pageYOffset - document.querySelector('header').offsetHeight - 4;
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    }
   });
 
   function load() {
