@@ -48,7 +48,9 @@
   .k-arrived { background: #1c232c; color: #aab4bf; border-color: #3a4654; }
   .k-nogps { background: #0b0f14; color: #8b96a3; border-color: #3a4654; }
   .place { font-size: 14px; color: #7cc4ff; margin: 3px 0 0 68px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .more { display: none; margin: 6px 0 0 68px; font-size: 14px; color: #c3cad3; line-height: 1.5; }
+  .cell { flex: 1; min-width: 0; }
+  button.row { width: 100%; box-sizing: border-box; }
+  .more { display: none; margin: -4px 14px 0 78px; padding-bottom: 12px; font-size: 14px; color: #c3cad3; line-height: 1.5; }
   li.open .more { display: block; }
   li.open .place { white-space: normal; }
   .sec { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center;
@@ -65,6 +67,10 @@
   li.back .place { color: #7d8796; }
   .more b { color: #f2f4f7; font-weight: 600; }
   .chip { cursor: pointer; }
+  .map { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 9px 14px; border-radius: 9px;
+    background: #12305a; color: #cfe6ff; border: 1px solid #2f6fb5; font-size: 15px; font-weight: 600; text-decoration: none; }
+  .map:active { background: #1b4479; }
+  .mapnote { display: block; margin-top: 4px; font-size: 12px; color: #8b96a3; }
   .empty { padding: 40px 16px; text-align: center; color: #9aa7b4; font-size: 16px; }
   .cover { position: fixed; inset: 0; z-index: 5; background: #1c232c; display: none;
     flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
@@ -160,6 +166,15 @@
       if (x.back) h += '<br>กลับถึง: <b class="num">' + esc(x.back) + '</b>';
       if (!x.dest && !x.back) h += '<br>ไม่มีข้อมูล GPS ของเที่ยวนี้';
     }
+    // map: trucks out = where it is now; trucks back = where it unloaded
+    var lat = back ? x.destLat : x.lat, lng = back ? x.destLng : x.lng;
+    if (lat && lng) {
+      var url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat + ',' + lng);
+      h += '<br><a class="map" href="' + esc(url) + '" target="_blank" rel="noopener">📍 ' +
+        (back ? 'ดูจุดลงของ' : 'ดูตำแหน่งใน Google Maps') + '</a>';
+      if (back) { if (x.dest) h += '<span class="mapnote">จุดที่จอดนานที่สุด เริ่มจอด ' + esc(x.dest) + '</span>'; }
+      else if (x.posTime) h += '<span class="mapnote">ตำแหน่งเมื่อ ' + esc(x.posTime) + '</span>';
+    }
     return h;
   }
 
@@ -171,11 +186,12 @@
     var line2 = back ? (x.detail || x.place) : x.place;
     return '<li class="' + (back ? 'back ' : '') + (open ? 'open' : '') + '" data-id="' + esc(id) + '" data-kind="' + esc(x.kind) + '">' +
       '<div class="bar ' + (back ? '' : esc(x.bar)) + '"></div>' +
-      '<button class="row" type="button" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+      '<div class="cell"><button class="row" type="button" aria-expanded="' + (open ? 'true' : 'false') + '">' +
         '<div class="r1">' + r1 + '</div>' +
         '<div class="place">' + esc(line2) + '</div>' +
-        '<div class="more">' + (back && x.detail ? esc(x.place) + '<br>' : '') + moreHtml(x, back) + '</div>' +
-      '</button></li>';
+      '</button>' +
+      '<div class="more">' + (back && x.detail ? esc(x.place) + '<br>' : '') + moreHtml(x, back) + '</div>' +
+      '</div></li>';
   }
 
   function render(r) {
@@ -214,6 +230,8 @@
 
   $('list').addEventListener('click', function (ev) {
     if (ev.target.closest('#backHead')) { setBackOpen(!backOpen); return; }
+    if (ev.target.closest('a.map')) return;
+    if (!ev.target.closest('button.row')) return;
     var li = ev.target.closest('li[data-id]');
     if (!li) return;
     var id = li.getAttribute('data-id');
